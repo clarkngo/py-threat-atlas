@@ -302,11 +302,12 @@ def page(title, body, depth, description=""):
 <meta name="description" content="{html.escape(description)}">
 <link rel="stylesheet" href="{prefix}assets/style.css">
 <link rel="icon" href="{prefix}assets/favicon.svg" type="image/svg+xml">
+<script>try{{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}}catch(e){{}}</script>
 </head>
 <body>
 <header class="site-header">
   <a class="brand" href="{prefix}index.html"><img src="{prefix}assets/favicon.svg" alt="" width="22" height="22"> Py-Threat-Atlas</a>
-  <nav>{nav}<a href="{prefix}threats.html">Threat library</a>{GH_STARS}</nav>
+  <nav>{nav}<a href="{prefix}threats.html">Threat library</a>{GH_STARS}<button class="theme-toggle" type="button" aria-label="Toggle light and dark mode"><span class="sun" aria-hidden="true">☀</span><span class="moon" aria-hidden="true">☾</span></button></nav>
 </header>
 <main>
 {body}
@@ -317,6 +318,7 @@ def page(title, body, depth, description=""):
 </footer>
 <script src="{prefix}assets/github-stars.js" defer></script>
 <script src="{prefix}assets/section-nav.js" defer></script>
+<script src="{prefix}assets/theme.js" defer></script>
 </body>
 </html>
 """
