@@ -137,3 +137,80 @@ summary { cursor: pointer; color: var(--accent); font-weight: 600; }
   .site-header nav { gap: 12px; }
   .hero { padding-top: 32px; }
 }
+
+/* ---------- GitHub star counter (header) ---------- */
+.site-header nav { align-items: center; }
+.site-header nav a.gh-stars {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: var(--muted); border: 1px solid var(--border); background: var(--surface);
+  border-radius: 999px; padding: 3px 4px 3px 12px; line-height: 1.2;
+}
+.site-header nav a.gh-stars:has(.gh-count[hidden]) { padding-right: 12px; }
+.site-header nav a.gh-stars:hover { color: var(--text); border-color: var(--accent); text-decoration: none; }
+.gh-count {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--accent-soft); border-radius: 999px; padding: 1px 8px;
+  color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.gh-count[hidden] { display: none; }
+.gh-star { width: .85em; height: .85em; fill: #e3a72f; }
+
+/* ---------- Section menu on system pages ---------- */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.system h2[id], .system h3[id] { scroll-margin-top: 72px; }
+.section-nav { margin: 16px 0 8px; font-size: 13.5px; }
+.section-nav ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.section-nav a {
+  display: block; color: var(--muted); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px;
+}
+.section-nav a:hover { color: var(--text); border-color: var(--accent); text-decoration: none; }
+.section-nav a[aria-current] { color: var(--text); border-color: var(--accent); }
+/* Wide screens: the menu sits in the empty left margin and follows the reader. */
+@media (min-width: 1400px) {
+  .section-nav {
+    position: fixed; top: 96px; left: calc(50% - 560px - 200px); width: 184px; margin: 0;
+  }
+  .section-nav ol { flex-direction: column; gap: 2px; }
+  .section-nav a {
+    border: none; border-left: 2px solid var(--border); border-radius: 0; background: none; padding: 5px 12px;
+  }
+  .section-nav a[aria-current] { border-left-color: var(--accent); background: var(--accent-soft); }
+}
+
+/* ---------- Previous / next system ---------- */
+.module-pager {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border);
+}
+.module-pager a {
+  display: flex; flex-direction: column; gap: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px;
+  box-shadow: var(--shadow); transition: border-color .15s;
+}
+.module-pager a:hover { border-color: var(--accent); text-decoration: none; }
+.module-pager .next { text-align: right; }
+.module-pager .dir { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.module-pager .name { color: var(--text); font-weight: 600; }
+@media (max-width: 520px) { .module-pager { grid-template-columns: 1fr; } }
+
+/* ---------- Wide tables: stacked cards on phones ---------- */
+@media (max-width: 640px) {
+  .table-wrap:has(table.stack) { overflow: visible; }
+  table.stack, .system table.stack { display: block; overflow: visible; }
+  table.stack thead { display: none; }
+  table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack tr {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 10px;
+  }
+  table.stack td { border: none; padding: 3px 0 3px 34%; position: relative; overflow-wrap: anywhere; }
+  table.stack td::before {
+    content: attr(data-label); position: absolute; left: 0; top: 4px; width: 31%;
+    color: var(--muted); font-size: 12.5px; font-weight: 600;
+  }
+  table.stack td code { white-space: normal; word-break: break-word; }
+  .threats td:nth-child(2) { min-width: 0; padding-left: 0; }
+  .threats td:nth-child(2)::before { position: static; display: block; width: auto; margin-bottom: 2px; }
+}

@@ -306,7 +306,7 @@ def page(title, body, depth, description=""):
 <body>
 <header class="site-header">
   <a class="brand" href="{prefix}index.html"><img src="{prefix}assets/favicon.svg" alt="" width="22" height="22"> Py-Threat-Atlas</a>
-  <nav>{nav}<a href="{prefix}threats.html">Threat library</a></nav>
+  <nav>{nav}<a href="{prefix}threats.html">Threat library</a>{GH_STARS}</nav>
 </header>
 <main>
 {body}
@@ -315,9 +315,74 @@ def page(title, body, depth, description=""):
   Threat models as code with <a href="https://github.com/OWASP/pytm">OWASP pytm</a>.
   Findings are regenerated from each <code>model.py</code> on every build.
 </footer>
+<script src="{prefix}assets/github-stars.js" defer></script>
+<script src="{prefix}assets/section-nav.js" defer></script>
 </body>
 </html>
 """
+
+
+GH_STARS = (
+    '<a class="gh-stars" href="https://github.com/clarkngo/py-threat-atlas" target="_blank" rel="noopener">'
+    '<span>GitHub</span><span class="gh-count" hidden><svg class="gh-star" viewBox="0 0 16 16" aria-hidden="true">'
+    '<path d="M8 .9l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.3l-4.5 2.4.9-5L.8 6.2l5-.7z"/></svg><span class="gh-n"></span></span></a>'
+)
+
+
+def slugify(text):
+    return re.sub(r"[^a-z0-9]+", "-", html.unescape(re.sub(r"<[^>]+>", "", text)).lower()).strip("-")
+
+
+def add_section_nav(body):
+    """Give every <h2> (and the findings register) an id and return (body, menu html)."""
+    items = []
+
+    def tag(m):
+        level, inner = m.group(1), m.group(2)
+        if level == "3" and "Findings Register" not in inner:
+            return m.group(0)
+        anchor = slugify(inner)
+        label = re.sub(r"<[^>]+>", "", inner).replace("pytm ", "")
+        items.append(f'<li><a href="#{anchor}">{label}</a></li>')
+        return f'<h{level} id="{anchor}">{inner}</h{level}>'
+
+    body = re.sub(r"<h([23])>(.*?)</h\1>", tag, body)
+    if len(items) < 3:
+        return body, ""
+    return body, f'<nav class="section-nav" aria-label="On this page"><ol>{"".join(items)}</ol></nav>'
+
+
+def stack_tables(body):
+    """Label each cell with its column header so wide tables can stack into cards on phones."""
+
+    def table(m):
+        t = m.group(0)
+        heads = [re.sub(r"\s*\(.*?\)|<[^>]+>", "", h).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", t, re.S)]
+        if len(heads) < 3:
+            return t
+
+        def row(r):
+            cells = iter(heads)
+            return re.sub(r"<td([^>]*)>", lambda c: f'<td{c.group(1)} data-label="{html.escape(next(cells, ""))}">', r.group(0))
+
+        t = re.sub(r"<tr>.*?</tr>", row, t, flags=re.S)
+        return t.replace("<table", '<table class="stack"', 1) if "<table class=" not in t else t.replace('<table class="', '<table class="stack ', 1)
+
+    return re.sub(r"<table.*?</table>", table, body, flags=re.S)
+
+
+def pager(systems, system):
+    i = systems.index(system)
+    links = []
+    if i > 0:
+        p = systems[i - 1]
+        links.append(f'<a class="prev" href="../../{p.rel}/index.html"><span class="dir">← Previous</span><span class="name">{html.escape(p.title)}</span></a>')
+    else:
+        links.append("<span></span>")
+    if i < len(systems) - 1:
+        n = systems[i + 1]
+        links.append(f'<a class="next" href="../../{n.rel}/index.html"><span class="dir">Next →</span><span class="name">{html.escape(n.title)}</span></a>')
+    return f'<nav class="module-pager" aria-label="Other systems">{"".join(links)}</nav>'
 
 
 def severity_badge(severity):
@@ -333,7 +398,7 @@ def stride_bar(findings):
     return f'<div class="stride-bar">{cells}</div>'
 
 
-def build_system_page(system):
+def build_system_page(system, systems):
     readme = parse_readme(system)
     body_md = re.sub(r"^# .+\n", "", readme, count=1)
     body = render_markdown(body_md)
@@ -341,6 +406,8 @@ def build_system_page(system):
     # Severity text in generated tables -> badges.
     for sev in SEVERITY_ORDER:
         body = body.replace(f"<td>{sev}</td>", f"<td>{severity_badge(sev)}</td>")
+    body, menu = add_section_nav(body)
+    body = stack_tables(body)
     opened = sum(f["status"] == "open" for f in system.findings)
     tier_name = next(name for tier, name, _ in TIERS if tier == system.tier)
     header = f"""
@@ -356,8 +423,9 @@ def build_system_page(system):
   <a href="findings.json">findings.json</a>
 </div>
 {stride_bar(system.findings)}
+{menu}
 """
-    return page(f"{system.title} | Py-Threat-Atlas", header + body + "</article>", 3, system.summary)
+    return page(f"{system.title} | Py-Threat-Atlas", header + body + pager(systems, system) + "</article>", 3, system.summary)
 
 
 def build_index(systems):
@@ -406,13 +474,13 @@ def build_threats_page(threatlib):
         targets = t["target"] if isinstance(t["target"], list) else [t["target"]]
         origin = "Atlas" if t["source"] == "atlas" else ("pytm (patched)" if t.get("patched") else "pytm")
         rows.append(
-            f"<tr><td><code>{t['SID']}</code></td><td><b>{html.escape(t['description'])}</b>"
+            f"<tr><td data-label=\"ID\"><code>{t['SID']}</code></td><td data-label=\"Threat\"><b>{html.escape(t['description'])}</b>"
             f"<details><summary>Details</summary><p>{html.escape(t['details'])}</p>"
             f"<p><b>Mitigations:</b> {html.escape(t['mitigations'])}</p>"
             f"<p><b>Condition:</b> <code>{html.escape(t['condition'])}</code></p>"
             f"<p class='refs'>{html.escape(t['references'])}</p></details></td>"
-            f"<td>{html.escape(', '.join(targets))}</td><td>{t['stride']}</td>"
-            f"<td>{severity_badge(t['severity'])}</td><td>{origin}</td></tr>"
+            f"<td data-label=\"Targets\">{html.escape(', '.join(targets))}</td><td data-label=\"STRIDE\">{t['stride']}</td>"
+            f"<td data-label=\"Severity\">{severity_badge(t['severity'])}</td><td data-label=\"Origin\">{origin}</td></tr>"
         )
     body = f"""
 <article class="system">
@@ -422,7 +490,7 @@ rules (CAPEC-derived) plus {sum(t['source'] == 'atlas' for t in threatlib.values
 (<code>CLD</code>), AI/LLM (<code>AI</code>) and agentic (<code>AGT</code>) systems. Each rule has a primary STRIDE category.
 Extension rules read custom element attributes such as <code>isLLM</code>, <code>isAgent</code> and <code>isToolCall</code>
 through <code>getattr</code>, so models that don't set them are unaffected.</p>
-<div class="table-wrap"><table class="threats">
+<div class="table-wrap"><table class="threats stack">
 <thead><tr><th>ID</th><th>Threat</th><th>Targets</th><th>STRIDE</th><th>Severity</th><th>Origin</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></div>
 </article>"""
@@ -440,7 +508,7 @@ def site():
     for system in systems:
         out = SITE / "systems" / system.tier / system.slug
         out.mkdir(parents=True)
-        (out / "index.html").write_text(build_system_page(system), encoding="utf8")
+        (out / "index.html").write_text(build_system_page(system, systems), encoding="utf8")
         (out / "dfd.svg").write_text(system.svg, encoding="utf8")  # freshly rendered, not the committed copy
         shutil.copy(system.path / "model.py", out / "model.py")
         (out / "findings.json").write_text(json.dumps(system.findings, indent=2), encoding="utf8")
